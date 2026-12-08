@@ -43,8 +43,10 @@ class CrossPlatformTests(unittest.TestCase):
             claude_dir = appdata / "Claude"
             (claude_dir / "projects").mkdir(parents=True)
             env = {"APPDATA": str(appdata), "USERPROFILE": str(base)}
-            self.assertIn(codex_dir.resolve(), discovery.codex_homes(env, base))
-            self.assertIn(claude_dir.resolve(), discovery.claude_homes(env, base))
+            codex_found = [os.path.normcase(str(p)) for p in discovery.codex_homes(env, base)]
+            claude_found = [os.path.normcase(str(p)) for p in discovery.claude_homes(env, base)]
+            self.assertIn(os.path.normcase(str(codex_dir.resolve())), codex_found)
+            self.assertIn(os.path.normcase(str(claude_dir.resolve())), claude_found)
 
     def test_payload_omits_conversations_on_poll_and_redacts_in_privacy_mode(self):
         with tempfile.TemporaryDirectory() as td:
@@ -121,11 +123,12 @@ class CrossPlatformTests(unittest.TestCase):
                 base = f"http://127.0.0.1:{srv.server_port}"
                 try:
                     with self.assertRaises(HTTPError) as ctx:
-                        urlopen(f"{base}/api/health", timeout=2)
+                        desktop_app.OPENER.open(f"{base}/api/health", timeout=2)
                     self.assertEqual(ctx.exception.code, 403)
 
                     authed = Request(f"{base}/api/health", headers={"Authorization": f"Bearer {srv.token}"})
-                    self.assertEqual(urlopen(authed, timeout=2).read(), b"ok")
+                    with desktop_app.OPENER.open(authed, timeout=2) as resp:
+                        self.assertEqual(resp.read(), b"ok")
                 finally:
                     srv.shutdown()
 

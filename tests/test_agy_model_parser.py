@@ -41,7 +41,7 @@ class ParserRegression(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             path = pathlib.Path(td)/'transcript.jsonl'
             records=[event('Gemini 4 Carbon (High)'), {'input_tokens':10,'step_index':1}, {'type':'GENERIC','source':'MODEL','content':'if "Model Selection" in mline and " to " in mline:'}, {'input_tokens':20,'step_index':3},event('Claude Opus 5.5 (High)'),{'input_tokens':30,'step_index':5}]
-            path.write_text(''.join(json.dumps(r)+'\n' for r in records))
+            path.write_text(''.join(json.dumps(r)+'\n' for r in records), encoding='utf-8')
             parsed=self.engine.parse_agy_file(str(path),'test',path.stat().st_size,path.stat().st_mtime)
             self.assertEqual([s['m'] for s in parsed['steps']],['Gemini 4 Carbon (High)','Gemini 4 Carbon (High)','Claude Opus 5.5 (High)'])
 
@@ -50,13 +50,13 @@ class ParserRegression(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root=pathlib.Path(td); brain=root/'brain'; path=brain/'live'/'.system_generated'/'logs'/'transcript.jsonl'
             path.parent.mkdir(parents=True)
-            path.write_text(json.dumps(event('Gemini 4 Carbon (High)'))+'\n'+json.dumps({'input_tokens':10,'step_index':1})+'\n')
+            path.write_text(json.dumps(event('Gemini 4 Carbon (High)'))+'\n'+json.dumps({'input_tokens':10,'step_index':1})+'\n', encoding='utf-8')
             live=e.parse_agy_file(str(path),'live',path.stat().st_size,path.stat().st_mtime)
             live.pop('parserVersion'); live['steps'][0]['m']='" in mline:'
             archived={'id':'agy:archived','app':'agy','steps':[{'k':'old','m':'Retained','in':123,'cr':0,'cw':0,'out':0}]}
             # Surviving historical steps must be preserved if a transcript was truncated.
             live['steps'].append({'k':'historical','m':'Retained','in':17,'cr':0,'cw':0,'out':0})
-            ledger=root/'ledger.json'; ledger.write_text(json.dumps({'version':2,'conversations':{'agy:live':live,'agy:archived':archived}}))
+            ledger=root/'ledger.json'; ledger.write_text(json.dumps({'version':2,'conversations':{'agy:live':live,'agy:archived':archived}}), encoding='utf-8')
             with patch.multiple(e,BASE_DIR=str(root),BRAIN_DIR=str(brain),LEDGER_V2_PATH=str(ledger),LEDGER_LOCK_PATH=str(root/'.lock'),CLAUDE_DIR=str(root/'absent'),HOME=str(root)),patch.object(e,'sync_codex_entries',return_value=False),patch.object(e,'sync_dsh_entries',return_value=False),patch.object(e,'sync_gemini_entries',return_value=False):
                 convs,ids=e.sync_all_sources()
                 self.assertEqual(convs['agy:live']['steps'][0]['m'],'Gemini 4 Carbon (High)')

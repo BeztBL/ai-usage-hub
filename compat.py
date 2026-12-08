@@ -47,13 +47,15 @@ def default_data_dir(environ=None, home=None, platform=None):
     plat = sys.platform if platform is None else platform
     home_dir = str(home or env.get("USERPROFILE" if plat.startswith("win") else "HOME") or Path.home())
     if plat == "darwin":
-        return os.path.join(home_dir, "Library", "Application Support", "AIUsageHub")
+        import posixpath
+        return posixpath.join(home_dir, "Library", "Application Support", "AIUsageHub")
     if plat.startswith("win"):
         import ntpath
         local_app = env.get("LOCALAPPDATA") or ntpath.join(home_dir, "AppData", "Local")
         return ntpath.join(local_app, "AIUsageHub")
-    xdg_data = env.get("XDG_DATA_HOME") or os.path.join(home_dir, ".local", "share")
-    return os.path.join(xdg_data, "AIUsageHub")
+    import posixpath
+    xdg_data = env.get("XDG_DATA_HOME") or posixpath.join(home_dir, ".local", "share")
+    return posixpath.join(xdg_data, "AIUsageHub")
 
 
 @contextmanager
@@ -61,7 +63,8 @@ def file_lock(path, wait=True):
     """Acquire an exclusive advisory lock across POSIX (fcntl) and Windows (msvcrt)."""
     lock_path = Path(path)
     lock_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with open(lock_path, "a+b") as stream:
+    open_mode = "a+b" if _fcntl is not None else ("r+b" if lock_path.exists() else "w+b")
+    with open(lock_path, open_mode) as stream:
         if _fcntl is not None:
             flags = _fcntl.LOCK_EX | (0 if wait else _fcntl.LOCK_NB)
             _fcntl.flock(stream.fileno(), flags)
@@ -73,21 +76,21 @@ def file_lock(path, wait=True):
                 except OSError:
                     pass
         elif _msvcrt is not None:
-            if lock_path.stat().st_size == 0:
-                stream.write(b"\0")
-                stream.flush()
-            stream.seek(0)
+            fd = stream.fileno()
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"\0")
+            os.lseek(fd, 0, os.SEEK_SET)
             mode = _msvcrt.LK_LOCK if wait else _msvcrt.LK_NBLCK
             try:
-                _msvcrt.locking(stream.fileno(), mode, 1)
+                _msvcrt.locking(fd, mode, 1)
             except OSError as exc:
                 raise BlockingIOError(str(exc)) from exc
             try:
                 yield
             finally:
                 try:
-                    stream.seek(0)
-                    _msvcrt.locking(stream.fileno(), _msvcrt.LK_UNLCK, 1)
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    _msvcrt.locking(fd, _msvcrt.LK_UNLCK, 1)
                 except OSError:
                     pass
         else:
