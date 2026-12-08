@@ -1,0 +1,38 @@
+# Build & Release Artifacts
+dist/
+build/
+stage/
+package/
+*.app/
+*.dmg
+*.zip
+*.tar.gz
+*.tgz
+
+# Bundled Python Runtimes (never commit binary runtimes to Git)
+runtime/
+Runtime/
+
+# Python Bytecode & Environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local User Data & Ledgers
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+usage_ledger*.json
+openrouter_prices.json
+codex_profile_history.json
+usage_report.html
+pricing.json
+dashboard.log*
+.dashboard*
+.usage-ledger.lock
+
+# OS Metadata
+.DS_Store
+Thumbs.db
